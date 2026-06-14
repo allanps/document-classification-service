@@ -1,0 +1,11 @@
+label,precision,recall,f1,support
+business,1.0,0.9,0.9474,20
+entertainment,1.0,1.0,1.0,20
+food,1.0,1.0,1.0,20
+graphics,1.0,1.0,1.0,20
+historical,1.0,1.0,1.0,20
+medical,1.0,1.0,1.0,20
+politics,0.9048,1.0,0.95,19
+space,1.0,1.0,1.0,20
+sport,1.0,1.0,1.0,20
+technology,1.0,1.0,1.0,20
