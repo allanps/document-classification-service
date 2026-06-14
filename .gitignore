@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment
+.env
+
+# Data and model artifacts (reproducible from scripts; not versioned)
+data/raw/
+artifacts/*.joblib
+artifacts/*.json
+
+# OS
+.DS_Store
