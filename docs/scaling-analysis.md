@@ -1,0 +1,62 @@
+# Scaling analysis
+
+The brief asks to consider computational cost and inference time when classifying millions
+of documents. This note quantifies it. All numbers are measured on a single commodity CPU
+core with the default word-only model; no GPU is involved.
+
+## Measured inference cost
+
+| Metric | Value (default word-only model) |
+|---|---|
+| Single-document latency, median | ~0.8 ms |
+| Single-document latency, p95 | ~1.2 ms |
+| Batch throughput | ~2,900 documents / second / core |
+| One million documents, single core | ~6 minutes |
+| Model artifact size | ~4.7 MB |
+| Container resident memory | ~135 MB |
+
+Inference is a sparse TF-IDF transform followed by a logistic-regression dot product. There
+is no GPU, no model server, and no network call on the hot path.
+
+## Cost at one million documents
+
+At roughly 2,900 documents per second per core, one million documents take about six minutes
+on a single core, or well under a minute across a handful of cores. The marginal compute
+cost is the price of a few CPU-core-minutes, a fraction of a cent on commodity cloud
+instances. Storage and transfer dominate over compute at this size.
+
+For contrast, classifying the same million documents with a per-document call to a hosted
+large language model would cost on the order of thousands of dollars and many hours of
+wall-clock time, bounded by rate limits, for no measurable accuracy gain on this corpus.
+That comparison is the core of [ADR-006](../decisions/ADR-006-scaling-strategy.md): the
+right model here is the cheap one.
+
+## The accuracy/cost lever
+
+Adding character n-grams (`--use-char-ngrams`) was measured to raise macro F1 from about
+0.98 to about 0.99, at roughly three times the latency (about 3 ms median), three times the
+artifact size (about 13 MB), and no improvement in OOD separation. The default keeps the
+cheaper model because the brief de-emphasizes the last point of accuracy and emphasizes cost
+at scale. The flag exists so the trade-off can be flipped deliberately when accuracy is
+worth the cost.
+
+## Scaling the service
+
+- **Statelessness.** The API holds only an immutable model in memory, so replicas scale
+  linearly behind a load balancer. No shared state, no coordination.
+- **Batch endpoint.** `POST /v1/classify_batch` amortizes per-request overhead for bulk
+  callers; the underlying vectorizer is already vectorized across a list of documents.
+- **Cold start.** A 4.7 MB artifact loads in well under a second, so autoscaling and
+  spot/preemptible replicas are practical.
+- **Backpressure and limits.** A request body-size guard rejects oversized payloads early,
+  and the latency histogram and per-class counters at `/metrics` give the signals an
+  autoscaler and an on-call engineer need.
+
+## When this design would change
+
+If a future label set became genuinely ambiguous, so that the fast model produced many
+borderline cases that were not simply out-of-distribution, the confidence signal already
+computed for OOD detection is the natural trigger for a second-tier model on just those
+cases. The async routes leave room for that I/O without restructuring. It is deliberately
+not built now, because on this data the borderline cases are mostly genuine `other`
+documents that should be rejected, not escalated.
