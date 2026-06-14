@@ -14,7 +14,11 @@ install: ## Create venv deps (editable, with dev extras)
 data: ## Download and unpack the dataset into data/raw/
 	mkdir -p data/raw
 	curl -sL -o data/dataset.zip "$(DATASET_URL)"
-	cd data && unzip -q -o dataset.zip -d raw && rm -f dataset.zip
+	# The Dropbox archive carries a benign leading-slash entry that makes unzip exit
+	# non-zero while still extracting, so tolerate the warning but fail if extraction
+	# genuinely did not produce the class folders.
+	cd data && unzip -q -o dataset.zip -d raw || [ -d raw/sport ]
+	rm -f data/dataset.zip
 	@echo "Dataset ready under data/raw/"
 
 inventory: ## Profile the dataset (counts, lengths, dupes) -> eval artifacts + research doc
