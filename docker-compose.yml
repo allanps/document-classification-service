@@ -1,0 +1,13 @@
+services:
+  classifier:
+    build: .
+    image: trellis-classifier:latest
+    ports:
+      - "8000:8000"
+    environment:
+      CLASSIFIER_LOG_JSON: "true"
+      CLASSIFIER_LOG_LEVEL: "INFO"
+    # Mount artifacts so a freshly trained model is picked up without rebuilding the image.
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    restart: unless-stopped
