@@ -1,0 +1,103 @@
+"""HTTP routes. The classifier is read from app.state, populated at startup."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
+from ..backends.base import Backend, ClassifierResult
+from .errors import ModelNotLoadedError, PayloadTooLargeError
+from .metrics import PREDICTIONS, REGISTRY
+from .schemas import (
+    BatchClassifyRequest,
+    BatchClassifyResponse,
+    ClassifyRequest,
+    ClassifyResponse,
+    HealthResponse,
+    ReadyResponse,
+)
+from .settings import Settings
+
+router = APIRouter()
+
+
+def _backend(request: Request) -> Backend:
+    backend = getattr(request.app.state, "backend", None)
+    if backend is None:
+        raise ModelNotLoadedError("Model is not loaded; the service is not ready")
+    return backend
+
+
+def _guard_size(text: str, settings: Settings) -> None:
+    if len(text.encode("utf-8")) > settings.max_document_bytes:
+        raise PayloadTooLargeError(
+            f"document_text exceeds the {settings.max_document_bytes} byte limit"
+        )
+
+
+def _to_response(result: ClassifierResult) -> ClassifyResponse:
+    PREDICTIONS.labels(label=result.label).inc()
+    return ClassifyResponse(
+        label=result.label,
+        confidence=round(result.confidence, 4),
+        is_ood=result.is_ood,
+        model_version=result.model_version,
+    )
+
+
+@router.post(
+    "/v1/classify_document",
+    response_model=ClassifyResponse,
+    tags=["classification"],
+    summary="Classify a single document",
+)
+async def classify_document(req: ClassifyRequest, request: Request) -> ClassifyResponse:
+    settings: Settings = request.app.state.settings
+    _guard_size(req.document_text, settings)
+    backend = _backend(request)
+    return _to_response(backend.predict(req.document_text))
+
+
+@router.post(
+    "/v1/classify_batch",
+    response_model=BatchClassifyResponse,
+    tags=["classification"],
+    summary="Classify many documents in one call",
+)
+async def classify_batch(req: BatchClassifyRequest, request: Request) -> BatchClassifyResponse:
+    settings: Settings = request.app.state.settings
+    backend = _backend(request)
+    results = []
+    for text in req.documents:
+        _guard_size(text, settings)
+        results.append(_to_response(backend.predict(text)))
+    return BatchClassifyResponse(results=results)
+
+
+@router.get("/health", response_model=HealthResponse, tags=["ops"], summary="Liveness probe")
+async def health() -> HealthResponse:
+    return HealthResponse(status="ok")
+
+
+@router.get("/ready", tags=["ops"], summary="Readiness probe")
+async def ready(request: Request) -> Response:
+    settings: Settings = request.app.state.settings
+    backend = getattr(request.app.state, "backend", None)
+    loaded = backend is not None
+    payload = ReadyResponse(
+        status="ready" if loaded else "not_ready",
+        model_loaded=loaded,
+        model_version=backend.version if loaded else None,
+        backend=settings.model_backend,
+    )
+    status_code = 200 if loaded else 503
+    return Response(
+        content=payload.model_dump_json(),
+        media_type="application/json",
+        status_code=status_code,
+    )
+
+
+@router.get("/metrics", tags=["ops"], summary="Prometheus metrics", include_in_schema=False)
+async def metrics() -> Response:
+    return Response(content=generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
