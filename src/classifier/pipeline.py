@@ -23,6 +23,10 @@ from .data import Dataset, load_training_corpus, stratified_split
 @dataclass(frozen=True)
 class TrainConfig:
     word_ngram_max: int = 2
+    # Character n-grams add about one F1 point but triple inference latency and artifact
+    # size for no OOD benefit on this corpus, so they are off by default. See ADR-002 and
+    # docs/scaling-analysis.md. Enable with --use-char-ngrams when accuracy outweighs cost.
+    use_char_ngrams: bool = False
     char_ngram_min: int = 3
     char_ngram_max: int = 5
     min_df: int = 2
@@ -60,14 +64,17 @@ def build_pipeline(config: TrainConfig):
         strip_accents="unicode",
         lowercase=True,
     )
-    char_vec = TfidfVectorizer(
-        analyzer="char_wb",
-        ngram_range=(config.char_ngram_min, config.char_ngram_max),
-        min_df=config.min_df,
-        sublinear_tf=True,
-        lowercase=True,
-    )
-    features = FeatureUnion([("word", word_vec), ("char", char_vec)])
+    if config.use_char_ngrams:
+        char_vec = TfidfVectorizer(
+            analyzer="char_wb",
+            ngram_range=(config.char_ngram_min, config.char_ngram_max),
+            min_df=config.min_df,
+            sublinear_tf=True,
+            lowercase=True,
+        )
+        features = FeatureUnion([("word", word_vec), ("char", char_vec)])
+    else:
+        features = word_vec
     classifier = LogisticRegression(
         C=config.C,
         max_iter=config.max_iter,
