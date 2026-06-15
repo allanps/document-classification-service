@@ -15,7 +15,7 @@ make data         # download and unpack the dataset into data/raw/
 make inventory     # profile the dataset -> eval/dataset_inventory.md
 make train        # train + calibrate -> artifacts/model.joblib
 make eval         # held-out metrics + OOD analysis -> eval/eval_report.md
-make test         # 40 tests, ~96% coverage
+make test         # 41 tests, ~96% coverage
 make serve        # run the API on http://localhost:8000  (/docs for OpenAPI)
 make smoke        # curl a positive case and an out-of-distribution case
 ```
@@ -251,7 +251,7 @@ knobs are `CLASSIFIER_MODEL_BACKEND`, `CLASSIFIER_OOD_PROBA_THRESHOLD`, and
 
 ## Testing
 
-`make test` runs 40 tests at about 96% coverage. The unit and API tests are hermetic: they
+`make test` runs 41 tests at about 96% coverage. The unit and API tests are hermetic: they
 train a tiny synthetic model in a fixture, so they pass on a fresh clone without the
 dataset. A separate integration suite asserts validation accuracy and OOD rejection against
 the real corpus and skips cleanly when the model has not been trained yet.
