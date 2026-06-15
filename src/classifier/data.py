@@ -119,7 +119,7 @@ def stratified_split(
     test_size: float = 0.2,
     seed: int = RANDOM_SEED,
 ) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Return (train_texts, train_labels, val_texts, val_labels), stratified per class.
+    """Return (train_texts, val_texts, train_labels, val_labels), stratified per class.
 
     A thin wrapper over scikit-learn's splitter, imported lazily so that modules which
     only need label metadata do not pay for the sklearn import.

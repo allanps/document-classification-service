@@ -1,10 +1,11 @@
 """Model construction, training, and persistence for the TF-IDF backend.
 
-The estimator is a union of word and character n-gram TF-IDF features feeding a linear
-classifier. Word n-grams capture topical vocabulary; character n-grams add robustness to
-short documents, rare spellings, and morphology. A linear model over sparse TF-IDF is
-fast to train, sub-millisecond at inference, and trivial to ship as a single file, which
-is what the scaling requirement in the brief calls for.
+The default estimator is word n-gram TF-IDF features feeding a linear classifier; a union
+with character n-grams is available behind a flag. Word n-grams capture topical vocabulary;
+character n-grams add robustness to short documents, rare spellings, and morphology, at a
+latency and artifact-size cost (see ADR-002). A linear model over sparse TF-IDF is fast to
+train, sub-millisecond at inference, and trivial to ship as a single file, which is what
+the scaling requirement in the brief calls for.
 """
 
 from __future__ import annotations

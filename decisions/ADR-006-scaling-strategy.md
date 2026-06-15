@@ -12,8 +12,9 @@ Ship a single fast CPU model, add a batch endpoint, and scale horizontally. Do n
 tiered model with an LLM fallback.
 
 ## Alternatives considered
-- **Tiered model: fast classifier with an LLM fallback on low confidence.** A common senior
-  pattern, and tempting given the OOD work already computes a confidence signal. Rejected
+- **Tiered model: fast classifier with an LLM fallback on low confidence.** A common pattern
+  in production classification systems, and tempting given the OOD work already computes a
+  confidence signal. Rejected
   here because the fast model already reaches macro F1 around 0.98 on this data, and the few
   low-confidence cases are mostly genuine `other` documents that should be rejected, not
   escalated. A fallback would add cost, latency, and a second failure mode for no measurable
@@ -27,7 +28,8 @@ tiered model with an LLM fallback.
   CPU and a fraction of a cent of compute.
 - `POST /classify_batch` amortizes per-request overhead for bulk callers.
 - The service is stateless, so replicas scale linearly behind a load balancer. The artifact
-  is a few megabytes, so cold start is a couple of seconds.
-- If a future class set becomes genuinely ambiguous, the confidence signal and the async
-  routes leave room to add a fallback without restructuring. Detail in
-  docs/scaling-analysis.md.
+  is a few megabytes and loads in well under a second; cold start is dominated by interpreter
+  and library imports, a couple of seconds in total, so autoscaling stays practical.
+- If a future class set becomes genuinely ambiguous, the confidence signal already computed
+  for OOD detection is the trigger point for a fallback, added as an isolated change to the
+  endpoint rather than a restructuring. Detail in docs/scaling-analysis.md.

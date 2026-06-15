@@ -166,12 +166,12 @@ Short version (full version in [docs/scaling-analysis.md](docs/scaling-analysis.
   per second per core, so one million documents take about six minutes on a single core and
   the marginal compute cost is a fraction of a cent. The `POST /classify_batch` endpoint and
   stateless horizontal scaling cover higher volumes.
-- The model is a single ~4.7 MB file, so cold start is well under a second and replicas are
+- The model is a single ~4.7 MB file that loads in well under a second, so replicas are
   cheap to spin up.
 
 The contrast with a per-document LLM call is stark: that path would cost thousands of
 dollars and hours of latency for the same million documents, for no accuracy gain on this
-data. Knowing when not to reach for a large model is the senior judgment the brief asks for.
+data. Knowing when not to reach for a large model is the core of the brief's scaling question.
 
 ## API reference
 

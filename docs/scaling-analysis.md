@@ -2,7 +2,8 @@
 
 The brief asks to consider computational cost and inference time when classifying millions
 of documents. This note quantifies it. All numbers are measured on a single commodity CPU
-core with the default word-only model; no GPU is involved.
+core with the default word-only model; no GPU is involved. Reproduce them against a trained
+artifact with `make bench` (`scripts/benchmark.py`).
 
 ## Measured inference cost
 
@@ -57,12 +58,19 @@ worth the cost.
 - **Backpressure and limits.** A request body-size guard rejects oversized payloads early,
   and the latency histogram and per-class counters at `/metrics` give the signals an
   autoscaler and an on-call engineer need.
+- **Drift and retraining.** At millions of documents the risk is not throughput but silent
+  distribution shift. The per-class prediction counters and the OOD rejection rate at
+  `/metrics` are the early-warning signals: a drifting class mix or a climbing rejection
+  rate means the corpus has moved. Retraining is cheap by design (seconds of CPU via
+  `make train`) and the artifact carries its own version, so a refresh is a retrain plus a
+  rolling redeploy, with the `model_version` field in every response making the rollout
+  observable.
 
 ## When this design would change
 
 If a future label set became genuinely ambiguous, so that the fast model produced many
 borderline cases that were not simply out-of-distribution, the confidence signal already
 computed for OOD detection is the natural trigger for a second-tier model on just those
-cases. The async routes leave room for that I/O without restructuring. It is deliberately
-not built now, because on this data the borderline cases are mostly genuine `other`
-documents that should be rejected, not escalated.
+cases. Adding that call would be an isolated change to the endpoint, not a restructuring.
+It is deliberately not built now, because on this data the borderline cases are mostly
+genuine `other` documents that should be rejected, not escalated.

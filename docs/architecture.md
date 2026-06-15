@@ -13,10 +13,12 @@ RequestContextMiddleware
    |
    v
 BodySizeLimitMiddleware
-   - rejects oversized payloads from the Content-Length header before parsing
+   - rejects bodies over the whole-request cap from the Content-Length header, before parsing
    |
    v
 FastAPI route (/classify_document, also aliased under /v1)
+   - handlers are deliberately sync, so CPU-bound prediction runs in the threadpool and
+     never blocks the event loop that serves health checks
    - Pydantic validates the body; failures become a structured 422
    - a per-document byte guard returns 413 for oversized text
    |
@@ -57,7 +59,11 @@ class Backend(Protocol):
     @property
     def labels(self) -> list[str]: ...
     def predict(self, text: str) -> ClassifierResult: ...
+    def predict_many(self, texts: list[str]) -> list[ClassifierResult]: ...
 ```
+
+`predict_many` is one vectorized pass over the whole list; the batch endpoint relies on it
+to deliver the batched throughput measured in `docs/scaling-analysis.md`.
 
 `ClassifierResult` carries the final label, the confidence, the pre-OOD `in_domain_label`,
 the `is_ood` flag, the full score distribution, and the model version. Keeping the pre-OOD
@@ -72,9 +78,12 @@ label makes the rejection decision auditable.
 - **Per request.** Every request gets a correlation id, a structured access-log line, a
   latency observation, and a prediction counter. Errors flow through one set of handlers
   that emit a single envelope shape.
+- **Timeouts.** The service sets no request timeout of its own: the hot path is
+  sub-millisecond compute and the size guards bound parsing, so wall-clock limits belong
+  to the fronting reverse proxy or load balancer, where they are standard.
 
 ## Configuration
 
 All runtime configuration is environment-driven through `Settings` (prefix `CLASSIFIER_`),
 documented in `.env.example`. The model backend, model path, OOD thresholds, body-size
-limit, and log format are all overridable without code changes.
+limits, and log format are all overridable without code changes.
