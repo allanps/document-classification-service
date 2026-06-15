@@ -16,11 +16,36 @@ def test_empty_text_returns_422(client):
 
 
 def test_oversized_text_returns_413(client):
-    # Body under the Content-Length guard but text over the per-document byte limit.
-    big = "word " * 1000  # ~5000 bytes, limit is 2000 in the fixture
+    # Body under the whole-request cap but text over the per-document byte limit, so this
+    # exercises the route-level guard, not the Content-Length middleware.
+    big = "word " * 1000  # ~5000 bytes, document limit is 2000 in the fixture
     resp = client.post("/v1/classify_document", json={"document_text": big})
     assert resp.status_code == 413
-    assert resp.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+    err = resp.json()["error"]
+    assert err["code"] == "PAYLOAD_TOO_LARGE"
+    assert "document_text" in err["message"]
+
+
+def test_oversized_request_body_returns_413(mini_model_path, monkeypatch):
+    # Body over the whole-request cap: the Content-Length middleware rejects it before
+    # parsing, so even a tiny document_text inside an oversized body never reaches the route.
+    monkeypatch.setenv("CLASSIFIER_MODEL_PATH", mini_model_path)
+    monkeypatch.setenv("CLASSIFIER_MAX_REQUEST_BYTES", "1000")
+    from fastapi.testclient import TestClient
+
+    from classifier.api.app import create_app
+    from classifier.api.settings import Settings
+
+    with TestClient(create_app(Settings())) as c:
+        resp = c.post(
+            "/classify_document",
+            json={"document_text": "short", "padding": "x" * 5000},
+        )
+        assert resp.status_code == 413
+        err = resp.json()["error"]
+        assert err["code"] == "PAYLOAD_TOO_LARGE"
+        assert "Request body" in err["message"]
+        assert "request_id" in err
 
 
 def test_wrong_type_returns_422(client):

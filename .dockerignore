@@ -8,9 +8,7 @@ __pycache__
 .coverage
 htmlcov
 data/raw
-notebooks
 tests
 eval/*.png
 docs
-research
 .env

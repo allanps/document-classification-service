@@ -41,13 +41,15 @@ class ClassifyResponse(BaseModel):
 
 
 class BatchClassifyRequest(BaseModel):
+    # The 512-item cap bounds per-request memory and keeps worst-case latency predictable;
+    # bulk callers page through larger sets with multiple requests.
     documents: list[str] = Field(..., min_length=1, max_length=512)
 
     @field_validator("documents")
     @classmethod
     def no_blank_items(cls, value: list[str]) -> list[str]:
         if any(not item.strip() for item in value):
-            raise ValueError("each document must be non-empty or whitespace-only")
+            raise ValueError("each document must not be empty or whitespace-only")
         return value
 
 

@@ -31,14 +31,18 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             structlog.contextvars.unbind_contextvars("request_id", "path")
         elapsed = time.perf_counter() - start
 
-        route = request.url.path
+        # Label metrics with the matched route template, collapsing everything else
+        # (scanner probes, typos) into one value, so hostile or accidental paths cannot
+        # grow metric cardinality without bound. The access log keeps the raw path.
+        matched = request.scope.get("route")
+        route = matched.path if matched is not None else "unmatched"
         LATENCY.labels(route=route).observe(elapsed)
         REQUESTS.labels(route=route, status=str(response.status_code)).inc()
         response.headers[REQUEST_ID_HEADER] = request_id
         log.info(
             "request",
             method=request.method,
-            path=route,
+            path=request.url.path,
             status=response.status_code,
             duration_ms=round(elapsed * 1000, 2),
             request_id=request_id,

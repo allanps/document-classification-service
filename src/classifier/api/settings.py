@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     model_path: str = Field(default=str(DEFAULT_MODEL_PATH))
     ood_proba_threshold: float | None = Field(default=None)
     ood_margin_threshold: float | None = Field(default=None)
+    # Two distinct size guards: the whole-request cap must be large enough to hold a full
+    # batch, while the per-document cap bounds any single text. Keeping them separate is
+    # what makes the per-document guard reachable on the batch endpoint.
+    max_request_bytes: int = Field(default=16_000_000, ge=1)
     max_document_bytes: int = Field(default=1_000_000, ge=1)
     log_level: str = Field(default="INFO")
     log_json: bool = Field(default=True)

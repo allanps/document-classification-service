@@ -33,6 +33,12 @@ def test_openapi_available(client):
     # Both the brief's canonical path and the versioned alias are advertised.
     assert "/classify_document" in paths
     assert "/v1/classify_document" in paths
+    # Error statuses advertise the envelope the handlers actually emit, not
+    # FastAPI's default validation shape.
+    responses = paths["/classify_document"]["post"]["responses"]
+    for status in ("422", "413", "503", "500"):
+        ref = responses[status]["content"]["application/json"]["schema"]["$ref"]
+        assert ref == "#/components/schemas/ErrorResponse"
 
 
 def test_ready_not_ready_when_model_missing(monkeypatch, tmp_path):

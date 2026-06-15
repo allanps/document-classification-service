@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Outermost middleware is added last. RequestContext must wrap BodySizeLimit so a
     # rejected oversized request still gets a request id, an access log line, and metrics.
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_document_bytes)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(RequestContextMiddleware)
 
     app.add_exception_handler(AppError, app_error_handler)

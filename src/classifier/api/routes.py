@@ -13,6 +13,7 @@ from .schemas import (
     BatchClassifyResponse,
     ClassifyRequest,
     ClassifyResponse,
+    ErrorResponse,
     HealthResponse,
     ReadyResponse,
 )
@@ -23,6 +24,16 @@ from .settings import Settings
 # forward-compatible alias (see ADR-004). The operational router is mounted once, unversioned.
 classify_router = APIRouter()
 ops_router = APIRouter()
+
+# Advertised on the classification routes so /docs shows the envelope the error handlers
+# actually emit. Without this, FastAPI documents its default HTTPValidationError shape for
+# 422, which is not what callers receive.
+ERROR_RESPONSES = {
+    422: {"model": ErrorResponse, "description": "Validation failed"},
+    413: {"model": ErrorResponse, "description": "Document exceeds the configured size limit"},
+    503: {"model": ErrorResponse, "description": "Model not loaded; the service is not ready"},
+    500: {"model": ErrorResponse, "description": "Unexpected server error"},
+}
 
 
 def _backend(request: Request) -> Backend:
@@ -52,10 +63,14 @@ def _to_response(result: ClassifierResult) -> ClassifyResponse:
 @classify_router.post(
     "/classify_document",
     response_model=ClassifyResponse,
+    responses=ERROR_RESPONSES,
     tags=["classification"],
     summary="Classify a single document",
 )
-async def classify_document(req: ClassifyRequest, request: Request) -> ClassifyResponse:
+def classify_document(req: ClassifyRequest, request: Request) -> ClassifyResponse:
+    # Deliberately sync: prediction is CPU-bound, so FastAPI runs these handlers in its
+    # threadpool instead of blocking the event loop (a 512-document batch is ~200 ms of
+    # pure compute). Liveness and readiness stay responsive under classification load.
     settings: Settings = request.app.state.settings
     _guard_size(req.document_text, settings)
     backend = _backend(request)
@@ -65,10 +80,12 @@ async def classify_document(req: ClassifyRequest, request: Request) -> ClassifyR
 @classify_router.post(
     "/classify_batch",
     response_model=BatchClassifyResponse,
+    responses=ERROR_RESPONSES,
     tags=["classification"],
     summary="Classify many documents in one call",
 )
-async def classify_batch(req: BatchClassifyRequest, request: Request) -> BatchClassifyResponse:
+def classify_batch(req: BatchClassifyRequest, request: Request) -> BatchClassifyResponse:
+    # Sync for the same reason as classify_document; see the comment there.
     settings: Settings = request.app.state.settings
     for text in req.documents:
         _guard_size(text, settings)
