@@ -9,7 +9,7 @@ reporting an issue.
 from __future__ import annotations
 
 import structlog
-from fastapi import Request, status
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -17,9 +17,13 @@ log = structlog.get_logger()
 
 
 class AppError(Exception):
-    """Base for errors that map to a deterministic HTTP status and code."""
+    """Base for errors that map to a deterministic HTTP status and code.
 
-    status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
+    Status codes are plain integers: Starlette has renamed its 413 and 422 constants
+    across versions, and the numbers are stable where the names are not.
+    """
+
+    status_code: int = 500
     code: str = "INTERNAL_ERROR"
 
     def __init__(self, message: str):
@@ -28,12 +32,12 @@ class AppError(Exception):
 
 
 class PayloadTooLargeError(AppError):
-    status_code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+    status_code = 413
     code = "PAYLOAD_TOO_LARGE"
 
 
 class ModelNotLoadedError(AppError):
-    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    status_code = 503
     code = "MODEL_NOT_LOADED"
 
 
@@ -60,17 +64,10 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
         f"{'.'.join(str(p) for p in e['loc'][1:]) or 'body'}: {e['msg']}" for e in exc.errors()
     )
     log.info("validation_error", detail=detail, request_id=rid)
-    return _envelope(
-        "VALIDATION_ERROR",
-        detail or "Invalid request body",
-        rid,
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
-    )
+    return _envelope("VALIDATION_ERROR", detail or "Invalid request body", rid, 422)
 
 
 async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     rid = _request_id(request)
     log.error("unhandled_error", error=str(exc), request_id=rid, exc_info=exc)
-    return _envelope(
-        "INTERNAL_ERROR", "An unexpected error occurred", rid, status.HTTP_500_INTERNAL_SERVER_ERROR
-    )
+    return _envelope("INTERNAL_ERROR", "An unexpected error occurred", rid, 500)
