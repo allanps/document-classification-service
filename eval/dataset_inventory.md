@@ -41,4 +41,4 @@ Intra-class duplicate groups (collapsed to one copy before splitting):
 
 - The `technologie` folder is normalized to the label `technology`.
 - The `other` folder is held out entirely from training and used only to probe out-of-distribution rejection.
-- Document lengths vary widely, which motivates combining word and character n-gram features.
+- Document lengths vary widely. Character n-gram features help on short documents and are available as an opt-in (off by default; see ADR-002). The word-only default is what ships, because the brief weights cost at scale over the last point of accuracy.

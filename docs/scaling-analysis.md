@@ -8,22 +8,27 @@ core with the default word-only model; no GPU is involved.
 
 | Metric | Value (default word-only model) |
 |---|---|
-| Single-document latency, median | ~0.8 ms |
-| Single-document latency, p95 | ~1.2 ms |
-| Batch throughput | ~2,900 documents / second / core |
-| One million documents, single core | ~6 minutes |
+| Single-document latency, median | ~0.9 ms |
+| Single-document latency, p95 | ~1.5 ms |
+| Throughput, one document at a time | ~1,000 documents / second / core |
+| Throughput, batched | ~2,800 documents / second / core |
+| One million documents, single core (batched) | ~6 minutes |
 | Model artifact size | ~4.7 MB |
 | Container resident memory | ~135 MB |
 
 Inference is a sparse TF-IDF transform followed by a logistic-regression dot product. There
-is no GPU, no model server, and no network call on the hot path.
+is no GPU, no model server, and no network call on the hot path. Throughput depends on batch
+size: classifying one document per call is bound by per-call overhead (~1,000 docs/sec/core),
+while classifying in batches amortizes that overhead and roughly triples it (~2,800
+docs/sec/core).
 
 ## Cost at one million documents
 
-At roughly 2,900 documents per second per core, one million documents take about six minutes
-on a single core, or well under a minute across a handful of cores. The marginal compute
-cost is the price of a few CPU-core-minutes, a fraction of a cent on commodity cloud
-instances. Storage and transfer dominate over compute at this size.
+Classifying in batches at roughly 2,800 documents per second per core, one million documents
+take about six minutes on a single core, or well under a minute across a handful of cores
+(about three times longer if classified one at a time). The marginal compute cost is the
+price of a few CPU-core-minutes, a fraction of a cent on commodity cloud instances. Storage
+and transfer dominate over compute at this size.
 
 For contrast, classifying the same million documents with a per-document call to a hosted
 large language model would cost on the order of thousands of dollars and many hours of
@@ -44,7 +49,7 @@ worth the cost.
 
 - **Statelessness.** The API holds only an immutable model in memory, so replicas scale
   linearly behind a load balancer. No shared state, no coordination.
-- **Batch endpoint.** `POST /v1/classify_batch` amortizes per-request overhead for bulk
+- **Batch endpoint.** `POST /classify_batch` amortizes per-request overhead for bulk
   callers; the underlying vectorizer is already vectorized across a list of documents.
 - **Cold start.** A 4.7 MB artifact loads in well under a second, so autoscaling and
   spot/preemptible replicas are practical.

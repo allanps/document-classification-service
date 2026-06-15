@@ -16,7 +16,7 @@ BodySizeLimitMiddleware
    - rejects oversized payloads from the Content-Length header before parsing
    |
    v
-FastAPI route (/v1/classify_document)
+FastAPI route (/classify_document, also aliased under /v1)
    - Pydantic validates the body; failures become a structured 422
    - a per-document byte guard returns 413 for oversized text
    |

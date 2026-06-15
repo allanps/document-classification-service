@@ -54,7 +54,8 @@ headline facts that drove the design:
   and clean UTF-8 English news-style prose.
 - **8 exact-duplicate groups** within classes. Left unchecked, a duplicate split across
   train and validation would leak and inflate metrics, so duplicates are collapsed before
-  splitting. The label folder `technologie` is normalized to `technology`.
+  splitting. The label folder `technologie` is normalized to `technology`. After dedup the
+  corpus is split 80/20 into **793 training and 199 validation** documents.
 - **Only 6 `other` documents.** They are near-distribution English prose (folklore tales,
   local human-interest stories), not gibberish. Two are explicit markers ("this text has
   nothing to do with the common topics"). This rules out naive garbage detection and means
@@ -69,7 +70,7 @@ Each decision has a short Architecture Decision Record under [decisions/](decisi
 
 | Decision | Choice | Rejected alternative | Why |
 |---|---|---|---|
-| Model ([ADR-002](decisions/ADR-002-model-choice.md)) | TF-IDF (word + char n-grams) + logistic regression | Fine-tuned transformer; per-document LLM | Sub-millisecond CPU inference, near-zero cost at scale, trivial to ship as one file. The data does not need more. |
+| Model ([ADR-002](decisions/ADR-002-model-choice.md)) | TF-IDF word n-grams + logistic regression (char n-grams optional behind a flag) | Fine-tuned transformer; per-document LLM | Sub-millisecond CPU inference, near-zero cost at scale, trivial to ship as one file. The data does not need more. |
 | OOD ([ADR-003](decisions/ADR-003-ood-strategy.md)) | Two-signal rule: low max-probability OR low top-two margin | Single max-probability threshold; a trained `other` class | A single proba cut cannot separate off-topic prose from short in-domain text; the margin can. Training on `other` is explicitly forbidden. |
 | API framework ([ADR-001](decisions/ADR-001-framework-choice.md)) | FastAPI | Flask, Django | Native async, Pydantic validation, automatic OpenAPI. |
 | Versioning ([ADR-004](decisions/ADR-004-api-versioning.md)) | `/v1` path prefix | Unversioned | Lets the response contract evolve without breaking clients. |
@@ -135,8 +136,12 @@ you cannot confidently place is the safer behavior.
 Measured on a held-out, stratified 20% split the model never saw (`make eval`), with the
 default word-only model:
 
-- Macro F1 **0.98**, accuracy **0.98** across the ten classes.
+- Macro F1 **0.98**, accuracy **0.98** across the ten classes. The classifier never saw these
+  documents in training, so this is an out-of-sample figure.
 - OOD probes rejected: **6 of 6**, with about **3.5%** of in-domain documents falsely flagged.
+  The OOD thresholds are calibrated on this same validation split, so the 3.5% is an in-sample
+  figure (a lower bound on the true false-OOD rate), not an out-of-sample estimate like the
+  F1 above.
 - Single-signal separability ROC-AUC around **0.99** for max-probability, margin, and
   entropy.
 - Enabling character n-grams (`make train` with `--use-char-ngrams`) raises macro F1 to about
@@ -150,11 +155,13 @@ six-sample OOD figure is a sanity check, not a robust estimate, and the report s
 
 Short version (full version in [docs/scaling-analysis.md](docs/scaling-analysis.md)):
 
-- Inference is a sparse vector transform and a dot product: about 0.8 ms median per document
-  on one CPU core, no GPU, no network call.
-- At ~2,900 documents per second per core, one million documents take about six minutes on a
-  single core and the marginal compute cost is a fraction of a cent. A
-  `POST /v1/classify_batch` endpoint and stateless horizontal scaling cover higher volumes.
+- Inference is a sparse vector transform and a dot product: about 0.9 ms median per document
+  on one CPU core, no GPU, no network call. That is roughly 1,000 documents per second per
+  core one at a time.
+- Classifying in batches amortizes the per-call overhead and reaches about 2,800 documents
+  per second per core, so one million documents take about six minutes on a single core and
+  the marginal compute cost is a fraction of a cent. The `POST /classify_batch` endpoint and
+  stateless horizontal scaling cover higher volumes.
 - The model is a single ~4.7 MB file, so cold start is well under a second and replicas are
   cheap to spin up.
 
@@ -164,7 +171,11 @@ data. Knowing when not to reach for a large model is the senior judgment the bri
 
 ## API reference
 
-### POST /v1/classify_document
+### POST /classify_document
+
+This is the exact endpoint from the brief. The same handler is also served under `POST
+/v1/classify_document` as a forward-compatible alias, so a client can pin a version while the
+unversioned path keeps matching the brief (see [ADR-004](decisions/ADR-004-api-versioning.md)).
 
 Request:
 
@@ -180,7 +191,7 @@ Success (200):
   "label": "space",
   "confidence": 0.92,
   "is_ood": false,
-  "model_version": "tfidf-logreg-132875feat-793docs"
+  "model_version": "tfidf-logreg-45501feat-793docs"
 }
 ```
 
@@ -196,9 +207,10 @@ that rejection explicit so a client can branch on it.
 | 413 | Body or document exceeds the size limit | error envelope, code `PAYLOAD_TOO_LARGE` |
 | 503 | Model not loaded | error envelope, code `MODEL_NOT_LOADED` |
 | 500 | Unexpected error | error envelope, code `INTERNAL_ERROR` |
+| 404 / 405 | Unknown path or wrong method | FastAPI default `{ "detail": ... }` (these are framework responses, not part of the designed contract) |
 
-Every error shares one envelope, so clients branch on a stable code and can quote the
-request id when reporting a problem:
+Every designed error shares one envelope, so clients branch on a stable code and can quote
+the request id when reporting a problem:
 
 ```json
 { "error": { "code": "VALIDATION_ERROR", "message": "document_text: ...", "request_id": "..." } }
@@ -206,7 +218,8 @@ request id when reporting a problem:
 
 ### Other endpoints
 
-- `POST /v1/classify_batch` classifies a list of documents in one call.
+- `POST /classify_batch` (also `POST /v1/classify_batch`) classifies a list of documents in
+  one call.
 - `GET /health` liveness; `GET /ready` readiness (is the model loaded).
 - `GET /metrics` Prometheus counters and a latency histogram.
 - `GET /docs` interactive OpenAPI.
@@ -257,6 +270,19 @@ decisions/             Architecture Decision Records
 docs/                  architecture and scaling analysis
 mcp/                   optional Model Context Protocol server (bonus)
 ```
+
+## Scope and non-goals
+
+A few production concerns are deliberately left out, because for this exercise they would add
+surface without showing more judgment:
+
+- **Authentication, authorization, CORS, and rate limiting.** In a real deployment these sit
+  at the gateway or ingress in front of the service, not inside the classifier. They are a
+  configuration concern, kept out so the code stays focused on the classification contract.
+- **In-process metrics aggregation across workers.** The documented scaling model is stateless
+  horizontal replicas, each scraped independently and summed at query time, so a per-process
+  Prometheus registry is correct. Multi-worker-per-container aggregation is intentionally not
+  wired up.
 
 ## Limitations and next steps
 

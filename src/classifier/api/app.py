@@ -24,7 +24,7 @@ from .errors import (
 )
 from .logging import configure_logging
 from .middleware import BodySizeLimitMiddleware, RequestContextMiddleware
-from .routes import router
+from .routes import classify_router, ops_router
 from .settings import Settings, get_settings
 
 log = structlog.get_logger()
@@ -78,7 +78,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(Exception, unhandled_error_handler)
 
-    app.include_router(router)
+    # The brief mandates the exact endpoint POST /classify_document, so the classification
+    # router is served at the root. It is also mounted under /v1 as a forward-compatible
+    # alias: a future /v2 can change the contract while /v1 keeps serving (see ADR-004).
+    app.include_router(classify_router)
+    app.include_router(classify_router, prefix="/v1")
+    app.include_router(ops_router)
     return app
 
 

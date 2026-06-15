@@ -115,8 +115,9 @@ def render(report: dict) -> str:
         "probe out-of-distribution rejection."
     )
     lines.append(
-        "- Document lengths vary widely, which motivates combining word and "
-        "character n-gram features.\n"
+        "- Document lengths vary widely. Character n-gram features help on short documents and "
+        "are available as an opt-in (off by default; see ADR-002). The word-only default is "
+        "what ships, because the brief weights cost at scale over the last point of accuracy.\n"
     )
     return "\n".join(lines)
 

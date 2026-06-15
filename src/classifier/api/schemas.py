@@ -34,7 +34,7 @@ class ClassifyResponse(BaseModel):
                 "label": "space",
                 "confidence": 0.92,
                 "is_ood": False,
-                "model_version": "tfidf-logreg-132875feat-793docs",
+                "model_version": "tfidf-logreg-45501feat-793docs",
             }
         }
     }

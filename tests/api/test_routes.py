@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import pytest
 
-def test_classify_document_success(client):
+
+@pytest.mark.parametrize("path", ["/classify_document", "/v1/classify_document"])
+def test_classify_document_success(client, path):
+    # The brief mandates POST /classify_document exactly; /v1 is the versioned alias.
+    # Both must resolve to the same handler and return an identical contract.
     resp = client.post(
-        "/v1/classify_document",
+        path,
         json={"document_text": "The chef simmered tomato sauce with garlic and basil."},
     )
     assert resp.status_code == 200

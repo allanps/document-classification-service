@@ -18,7 +18,11 @@ from .schemas import (
 )
 from .settings import Settings
 
-router = APIRouter()
+# Two routers. The classification router is mounted twice in app.py: once at the root so
+# the brief's exact endpoint POST /classify_document resolves, and once under /v1 as a
+# forward-compatible alias (see ADR-004). The operational router is mounted once, unversioned.
+classify_router = APIRouter()
+ops_router = APIRouter()
 
 
 def _backend(request: Request) -> Backend:
@@ -45,8 +49,8 @@ def _to_response(result: ClassifierResult) -> ClassifyResponse:
     )
 
 
-@router.post(
-    "/v1/classify_document",
+@classify_router.post(
+    "/classify_document",
     response_model=ClassifyResponse,
     tags=["classification"],
     summary="Classify a single document",
@@ -58,8 +62,8 @@ async def classify_document(req: ClassifyRequest, request: Request) -> ClassifyR
     return _to_response(backend.predict(req.document_text))
 
 
-@router.post(
-    "/v1/classify_batch",
+@classify_router.post(
+    "/classify_batch",
     response_model=BatchClassifyResponse,
     tags=["classification"],
     summary="Classify many documents in one call",
@@ -74,12 +78,12 @@ async def classify_batch(req: BatchClassifyRequest, request: Request) -> BatchCl
     return BatchClassifyResponse(results=results)
 
 
-@router.get("/health", response_model=HealthResponse, tags=["ops"], summary="Liveness probe")
+@ops_router.get("/health", response_model=HealthResponse, tags=["ops"], summary="Liveness probe")
 async def health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-@router.get("/ready", tags=["ops"], summary="Readiness probe")
+@ops_router.get("/ready", tags=["ops"], summary="Readiness probe")
 async def ready(request: Request) -> Response:
     settings: Settings = request.app.state.settings
     backend = getattr(request.app.state, "backend", None)
@@ -98,6 +102,6 @@ async def ready(request: Request) -> Response:
     )
 
 
-@router.get("/metrics", tags=["ops"], summary="Prometheus metrics", include_in_schema=False)
+@ops_router.get("/metrics", tags=["ops"], summary="Prometheus metrics", include_in_schema=False)
 async def metrics() -> Response:
     return Response(content=generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)

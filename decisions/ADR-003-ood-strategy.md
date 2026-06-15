@@ -44,7 +44,9 @@ diffuse (low max-probability) and ambiguous (low margin).
 
 ## Consequences
 - At the calibrated operating point, about 3.5% of in-domain documents are flagged `other`
-  (a bounded, acceptable false-positive cost) and all 6 OOD probes are caught.
+  (a bounded, acceptable false-positive cost) and all 6 OOD probes are caught. The 3.5% is
+  measured on the same validation split the thresholds are calibrated on, so it is an in-sample
+  lower bound rather than an out-of-sample estimate.
 - The model abstains on genuinely uncertain inputs rather than guessing, which is the safer
   behavior in a legal setting.
 - Both thresholds are stored in the artifact and overridable at runtime, so the operating

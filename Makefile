@@ -51,10 +51,10 @@ docker-run: ## Run the container, mounting artifacts
 	docker run --rm -p $(PORT):8000 -v $(PWD)/artifacts:/app/artifacts $(IMAGE)
 
 smoke: ## Curl the running API with a positive and an OOD case
-	@curl -sS -X POST http://localhost:$(PORT)/v1/classify_document \
+	@curl -sS -X POST http://localhost:$(PORT)/classify_document \
 	  -H 'Content-Type: application/json' \
 	  -d '{"document_text":"NASA launched a new probe toward the outer solar system this week."}' ; echo
-	@curl -sS -X POST http://localhost:$(PORT)/v1/classify_document \
+	@curl -sS -X POST http://localhost:$(PORT)/classify_document \
 	  -H 'Content-Type: application/json' \
 	  -d '{"document_text":"This is a text with nothing to do with any common topic at all."}' ; echo
 

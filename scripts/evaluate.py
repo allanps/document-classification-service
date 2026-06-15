@@ -210,7 +210,11 @@ def _write_report(
         f"- Operating point: proba < **{t_proba:.3f}** or margin < **{t_margin:.3f}** "
         "(calibrated at the 1st and 2nd percentiles of in-domain validation signals)"
     )
-    lines.append(f"- In-domain documents wrongly flagged as `other`: **{val_false_ood:.1%}**")
+    lines.append(
+        f"- In-domain documents wrongly flagged as `other`: **{val_false_ood:.1%}** "
+        "(in-sample: the thresholds are calibrated on this same validation split, so this is a "
+        "lower bound on the true false-OOD rate, not an out-of-sample estimate like the F1 above)"
+    )
     if len(o_max):
         lines.append(
             f"- `other` documents correctly rejected: "

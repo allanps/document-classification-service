@@ -30,6 +30,8 @@ def test_openapi_available(client):
     resp = client.get("/openapi.json")
     assert resp.status_code == 200
     paths = resp.json()["paths"]
+    # Both the brief's canonical path and the versioned alias are advertised.
+    assert "/classify_document" in paths
     assert "/v1/classify_document" in paths
 
 
