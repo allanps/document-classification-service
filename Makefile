@@ -1,4 +1,4 @@
-.PHONY: help install data inventory train eval test lint fmt serve docker docker-run smoke clean
+.PHONY: help install data inventory train eval bench test lint fmt serve docker docker-run smoke clean
 
 PY ?= python
 PORT ?= 8000
@@ -21,7 +21,7 @@ data: ## Download and unpack the dataset into data/raw/
 	rm -f data/dataset.zip
 	@echo "Dataset ready under data/raw/"
 
-inventory: ## Profile the dataset (counts, lengths, dupes) -> eval artifacts + research doc
+inventory: ## Profile the dataset (counts, lengths, dupes) -> eval/dataset_inventory.md
 	$(PY) scripts/inventory_dataset.py
 
 train: ## Train the default backend and persist artifacts/model.joblib
@@ -29,6 +29,9 @@ train: ## Train the default backend and persist artifacts/model.joblib
 
 eval: ## Evaluate the trained model + sweep the OOD threshold -> eval/eval_report.md
 	$(PY) scripts/evaluate.py
+
+bench: ## Measure single-doc and batched inference latency on the trained model
+	$(PY) scripts/benchmark.py
 
 test: ## Run the test suite with coverage
 	$(PY) -m pytest --cov --cov-report=term-missing
