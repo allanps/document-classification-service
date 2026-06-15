@@ -201,10 +201,10 @@ def _write_report(
     lines.append(
         "A document is labelled `other` when the top-class probability is below the "
         "proba threshold **or** the margin to the runner-up is below the margin "
-        "threshold. A single max-probability cut is insufficient here: off-topic prose "
-        "and short in-domain fragments both produce diffuse distributions and overlap. "
-        "The margin separates them, because genuine in-domain documents have a decisive "
-        "winner.\n"
+        "threshold. On the six OOD documents below, the max-probability signal alone "
+        "catches all of them (all score below 0.20). The margin is a second signal kept "
+        "as a robustness hedge against OOD that the six samples do not represent: text "
+        "that lands moderately confident on one class while splitting its mass.\n"
     )
     lines.append(
         f"- Operating point: proba < **{t_proba:.3f}** or margin < **{t_margin:.3f}** "
@@ -236,10 +236,12 @@ def _write_report(
             "on the in-domain distribution, not fitted to these 6 points.\n"
         )
 
-    lines.append("## Max-probability threshold sweep (intuition)\n")
+    lines.append("## Max-probability threshold sweep\n")
     lines.append(
-        "Shows why a single proba cut forces a poor trade-off; the margin signal is what "
-        "lets the operating point above keep short in-domain inputs while rejecting OOD.\n"
+        "How a single max-probability cut trades in-domain retention against OOD recall. On "
+        "this data a cut near 0.20 already catches all six OOD probes at about 99% retention, "
+        "so the single signal is strong here; the margin is the robustness hedge described "
+        "above, not a fix for a failing proba cut.\n"
     )
     lines.append("| proba threshold | in-domain retention | OOD recall |")
     lines.append("|---:|---:|---:|")

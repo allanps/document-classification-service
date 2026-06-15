@@ -4,18 +4,20 @@ The model is trained on ten classes only. A document belonging to none of them m
 labelled "other". With no negative class to learn from, the decision rests on the shape
 of the probability vector.
 
-A single max-probability threshold turns out to be a weak signal for this corpus: an
-off-topic narrative and a short in-domain fragment both yield a diffuse, low-confidence
-distribution, so the two overlap. The margin between the top two classes separates them
-far better, because a genuine in-domain document has a decisive winner while off-topic
-text splits probability across several classes with no clear leader.
-
-The runtime rule therefore rejects a document when either signal is weak:
+Two signals drive the rejection. A low top-class probability flags a diffuse distribution
+with no confident class. A small margin between the top two classes flags a model split
+between two classes with no decisive winner, even when the top probability is not low. The
+rule rejects when either signal is weak:
 
     out-of-distribution  <=>  max_proba < proba_threshold  OR  margin < margin_threshold
 
-Both thresholds are calibrated from low percentiles of the in-distribution validation
-distribution, not fitted to the handful of OOD samples. See decisions/ADR-003.
+On the six "other" documents the dataset ships, the top-probability signal alone catches all
+of them (every one scores below 0.20). The margin is included as a second, cheap signal for a
+failure mode those six samples do not contain: off-topic text that lands moderately confident
+on one class while splitting its mass. With only six OOD samples this is a deliberate
+robustness hedge, not a fitted classifier, and it costs a small rise in in-domain false-flags
+as insurance. Both thresholds are calibrated from low percentiles of the correctly-classified
+in-distribution validation signals, not fitted to the OOD samples. See decisions/ADR-003.
 """
 
 from __future__ import annotations

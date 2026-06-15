@@ -15,7 +15,7 @@ make data         # download and unpack the dataset into data/raw/
 make inventory     # profile the dataset -> eval/dataset_inventory.md
 make train        # train + calibrate -> artifacts/model.joblib
 make eval         # held-out metrics + OOD analysis -> eval/eval_report.md
-make test         # 36 tests, ~96% coverage
+make test         # 40 tests, ~96% coverage
 make serve        # run the API on http://localhost:8000  (/docs for OpenAPI)
 make smoke        # curl a positive case and an out-of-distribution case
 ```
@@ -71,7 +71,7 @@ Each decision has a short Architecture Decision Record under [decisions/](decisi
 | Decision | Choice | Rejected alternative | Why |
 |---|---|---|---|
 | Model ([ADR-002](decisions/ADR-002-model-choice.md)) | TF-IDF word n-grams + logistic regression (char n-grams optional behind a flag) | Fine-tuned transformer; per-document LLM | Sub-millisecond CPU inference, near-zero cost at scale, trivial to ship as one file. The data does not need more. |
-| OOD ([ADR-003](decisions/ADR-003-ood-strategy.md)) | Two-signal rule: low max-probability OR low top-two margin | Single max-probability threshold; a trained `other` class | A single proba cut cannot separate off-topic prose from short in-domain text; the margin can. Training on `other` is explicitly forbidden. |
+| OOD ([ADR-003](decisions/ADR-003-ood-strategy.md)) | Two-signal rule: low max-probability OR low top-two margin | Single max-probability threshold; a trained `other` class | On the 6 OOD samples a single proba cut suffices; the margin is a deliberate robustness hedge for OOD the samples do not represent. Training on `other` is explicitly forbidden. |
 | API framework ([ADR-001](decisions/ADR-001-framework-choice.md)) | FastAPI | Flask, Django | Native async, Pydantic validation, automatic OpenAPI. |
 | Versioning ([ADR-004](decisions/ADR-004-api-versioning.md)) | `/v1` path prefix | Unversioned | Lets the response contract evolve without breaking clients. |
 | Scaling ([ADR-006](decisions/ADR-006-scaling-strategy.md)) | Single fast model + batch endpoint + horizontal scale | Tiered model with LLM fallback | The fast model is accurate enough that a fallback adds cost and latency for no measurable gain here. |
@@ -107,25 +107,29 @@ The model is trained on ten classes only. A document that fits none of them must
 `other`, with no negative examples to learn from. The decision has to come from the shape of
 the probability vector.
 
-The obvious approach, "reject when the top probability is low", turns out to be weak here.
-Off-topic narrative prose and short in-domain fragments both produce a diffuse, low-
-confidence distribution, so the two overlap and no single probability cut separates them.
-
-The **margin between the top two classes** separates them much better: a genuine in-domain
-document has a decisive winner, while off-topic text spreads probability across several
-classes with no clear leader. The runtime rule therefore rejects a document when **either**
-signal is weak:
+The decision uses two signals from that vector. A **low top-class probability** flags a
+diffuse distribution with no confident class. A **small margin between the top two classes**
+flags a model split between two classes with no decisive winner, even when the top probability
+is not low. The rule rejects when **either** signal is weak:
 
 ```
 out-of-distribution  <=>  max_proba < proba_threshold  OR  margin < margin_threshold
 ```
 
-Both thresholds are calibrated from low percentiles of the in-domain validation signals
-(1st percentile for probability, 2nd for margin), **not** fitted to the six OOD samples.
-At this operating point, about 3.5% of genuine in-domain documents are flagged (a bounded,
-acceptable cost) and all six OOD probes are caught. Full reasoning in
-[ADR-003](decisions/ADR-003-ood-strategy.md); the measured numbers and the small-sample
-caveat are in [eval/eval_report.md](eval/eval_report.md).
+On the six `other` documents the dataset ships, the top-probability signal alone catches every
+one (all six score below 0.20). So why include the margin? Because six samples cannot tell me
+that all out-of-distribution text will look diffuse. The failure mode the sample does not
+contain is off-topic text that lands moderately confident on one class while splitting its
+mass: a normal-looking top probability with no clear winner. The margin is a cheap second
+signal for exactly that case. I treat the rule as a deliberate robustness hedge rather than a
+fitted classifier, and the cost is a small rise in in-domain documents flagged: about **3.5%**
+at this operating point, against about **1%** for the top-probability signal alone. Both
+thresholds are calibrated from low percentiles of the correctly-classified in-domain validation
+signals (1st percentile for probability, 2nd for margin), **not** fitted to the six OOD
+samples, and both are tunable, so an operator who trusts that their OOD looks diffuse can dial
+toward the single signal. All six OOD probes are caught. Full reasoning in
+[ADR-003](decisions/ADR-003-ood-strategy.md); the measured numbers and the small-sample caveat
+are in [eval/eval_report.md](eval/eval_report.md).
 
 A useful side effect: when the model is genuinely unsure (for example a one-line fragment),
 it abstains with `other` rather than guessing. In a legal context, abstaining on a document
@@ -247,7 +251,7 @@ knobs are `CLASSIFIER_MODEL_BACKEND`, `CLASSIFIER_OOD_PROBA_THRESHOLD`, and
 
 ## Testing
 
-`make test` runs 36 tests at about 96% coverage. The unit and API tests are hermetic: they
+`make test` runs 40 tests at about 96% coverage. The unit and API tests are hermetic: they
 train a tiny synthetic model in a fixture, so they pass on a fresh clone without the
 dataset. A separate integration suite asserts validation accuracy and OOD rejection against
 the real corpus and skips cleanly when the model has not been trained yet.

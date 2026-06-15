@@ -51,8 +51,7 @@ class TfidfBackend:
     def ood_config(self) -> ood.OODConfig:
         return self._ood
 
-    def predict(self, text: str) -> ClassifierResult:
-        probs = self._pipeline.predict_proba([text])[0]
+    def _result(self, probs) -> ClassifierResult:
         scores = {label: float(p) for label, p in zip(self._labels, probs, strict=True)}
         in_domain_label = max(scores, key=scores.__getitem__)
         confidence = scores[in_domain_label]
@@ -66,3 +65,13 @@ class TfidfBackend:
             scores=scores,
             model_version=self._version,
         )
+
+    def predict(self, text: str) -> ClassifierResult:
+        return self._result(self._pipeline.predict_proba([text])[0])
+
+    def predict_many(self, texts: list[str]) -> list[ClassifierResult]:
+        """Vectorize and score the whole list in one pass. This is the batched path that
+        amortizes the per-call overhead; see docs/scaling-analysis.md."""
+        if not texts:
+            return []
+        return [self._result(row) for row in self._pipeline.predict_proba(texts)]

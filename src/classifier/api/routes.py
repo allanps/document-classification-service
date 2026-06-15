@@ -70,11 +70,12 @@ async def classify_document(req: ClassifyRequest, request: Request) -> ClassifyR
 )
 async def classify_batch(req: BatchClassifyRequest, request: Request) -> BatchClassifyResponse:
     settings: Settings = request.app.state.settings
-    backend = _backend(request)
-    results = []
     for text in req.documents:
         _guard_size(text, settings)
-        results.append(_to_response(backend.predict(text)))
+    backend = _backend(request)
+    # One vectorized pass over the whole list, not a per-document loop, so the batch endpoint
+    # actually realizes the batched throughput in docs/scaling-analysis.md.
+    results = [_to_response(result) for result in backend.predict_many(req.documents)]
     return BatchClassifyResponse(results=results)
 
 

@@ -21,12 +21,19 @@ where `margin` is the gap between the top two class probabilities. Calibrate bot
 thresholds from low percentiles of the in-domain validation signals (1st percentile for
 max-probability, 2nd for margin), measured on correctly classified validation documents.
 
+On the six OOD documents the dataset ships, the max-probability signal alone catches all of
+them (all six score below 0.20). The margin is included as a deliberate robustness hedge
+against out-of-distribution text the six samples do not represent, at the cost of a small rise
+in in-domain false-flags (about 3.5% at the chosen operating point versus about 1% for the
+probability signal alone).
+
 ## Alternatives considered
-- **Single max-probability threshold.** The intuitive choice, but it fails here. Off-topic
-  prose and short in-domain fragments both yield diffuse, low-confidence distributions, so
-  their max-probability ranges overlap and no single cut separates them cleanly. Empirically
-  a max-probability cut that catches all OOD probes also rejects clearly in-domain short
-  inputs.
+- **Single max-probability threshold.** The simplest choice, and on the six `other` samples it
+  is sufficient: all six score below 0.20, so a single cut catches every one at about 1%
+  in-domain false-flags. I did not stop there because six samples cannot show that all
+  out-of-distribution text is diffuse. A single threshold is blind to a document that lands
+  moderately confident on one class while splitting its mass, a plausible OOD shape the sample
+  does not contain.
 - **A trained `other` class.** Forbidden by the brief, and the 6 samples are far too few to
   learn a reliable negative class anyway.
 - **Fitting the threshold to the 6 OOD samples.** Overfits to six points and would not

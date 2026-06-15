@@ -49,8 +49,9 @@ worth the cost.
 
 - **Statelessness.** The API holds only an immutable model in memory, so replicas scale
   linearly behind a load balancer. No shared state, no coordination.
-- **Batch endpoint.** `POST /classify_batch` amortizes per-request overhead for bulk
-  callers; the underlying vectorizer is already vectorized across a list of documents.
+- **Batch endpoint.** `POST /classify_batch` runs one vectorized pass over the whole list
+  rather than a per-document loop, so bulk callers get the batched throughput above instead of
+  the per-request rate.
 - **Cold start.** A 4.7 MB artifact loads in well under a second, so autoscaling and
   spot/preemptible replicas are practical.
 - **Backpressure and limits.** A request body-size guard rejects oversized payloads early,

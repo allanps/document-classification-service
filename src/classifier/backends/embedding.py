@@ -66,9 +66,7 @@ class EmbeddingBackend:
     def labels(self) -> list[str]:
         return list(self._labels)
 
-    def predict(self, text: str) -> ClassifierResult:
-        embedding = self._encoder.encode([text], normalize_embeddings=True)
-        probs = self._head.predict_proba(embedding)[0]
+    def _result(self, probs) -> ClassifierResult:
         scores = {label: float(p) for label, p in zip(self._labels, probs, strict=True)}
         in_domain_label = max(scores, key=scores.__getitem__)
         confidence = scores[in_domain_label]
@@ -82,6 +80,17 @@ class EmbeddingBackend:
             scores=scores,
             model_version=self._version,
         )
+
+    def predict(self, text: str) -> ClassifierResult:
+        embedding = self._encoder.encode([text], normalize_embeddings=True)
+        return self._result(self._head.predict_proba(embedding)[0])
+
+    def predict_many(self, texts: list[str]) -> list[ClassifierResult]:
+        """Encode and score the whole list in one pass, batching the encoder."""
+        if not texts:
+            return []
+        embeddings = self._encoder.encode(texts, normalize_embeddings=True)
+        return [self._result(row) for row in self._head.predict_proba(embeddings)]
 
 
 def train_embedding_model(

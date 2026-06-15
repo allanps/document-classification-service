@@ -36,3 +36,19 @@ def test_margin_override_forces_ood(mini_model_path):
     result = backend.predict("The astronauts watched the rocket reach orbit.")
     assert result.label == "other"
     assert result.is_ood is True
+
+
+def test_predict_many_matches_predict(mini_model_path):
+    backend = TfidfBackend(mini_model_path)
+    texts = [
+        "The astronauts watched the rocket reach orbit.",
+        "The chef simmered the tomato sauce with basil.",
+    ]
+    batch = backend.predict_many(texts)
+    singles = [backend.predict(t) for t in texts]
+    assert [r.label for r in batch] == [s.label for s in singles]
+    assert [r.confidence for r in batch] == [s.confidence for s in singles]
+
+
+def test_predict_many_empty_returns_empty(mini_model_path):
+    assert TfidfBackend(mini_model_path).predict_many([]) == []
