@@ -39,11 +39,23 @@ def _get_backend():
     return _backend
 
 
+def _validate_text(document_text: str) -> None:
+    """Mirror the REST input contract so the two surfaces never diverge: reject blank or
+    whitespace-only text, and reject documents past the same byte limit the API enforces.
+    A FastMCP tool that raises surfaces the message to the caller as a tool error."""
+    if not document_text or not document_text.strip():
+        raise ValueError("document_text must not be empty or whitespace-only")
+    limit = get_settings().max_document_bytes
+    if len(document_text.encode("utf-8")) > limit:
+        raise ValueError(f"document_text exceeds the {limit} byte limit")
+
+
 @server.tool()
 def classify_document(document_text: str) -> dict:
     """Classify a document into one of ten topical categories, or 'other' if it belongs to
     none of them. Returns the label, the top-class confidence, and an out-of-distribution
     flag."""
+    _validate_text(document_text)
     result = _get_backend().predict(document_text)
     return {
         "label": result.label,
@@ -58,6 +70,9 @@ def explain_classification(document_text: str, top_k: int = 5) -> dict:
     """Explain a classification: the top-k class probabilities plus the confidence signals
     (max probability, top-two margin, normalized entropy) that drive the out-of-distribution
     decision. Useful for auditing why a document was accepted or rejected."""
+    _validate_text(document_text)
+    if top_k < 1:
+        raise ValueError("top_k must be a positive integer")
     result = _get_backend().predict(document_text)
     ranked = sorted(result.scores.items(), key=lambda kv: kv[1], reverse=True)
     probs = list(result.scores.values())
