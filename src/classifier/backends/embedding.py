@@ -17,6 +17,7 @@ from typing import Any
 import joblib
 
 from .. import ood
+from ..config import RANDOM_SEED
 from .base import ClassifierResult
 
 DEFAULT_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
@@ -97,7 +98,7 @@ def train_embedding_model(
     model_path: str | Path,
     encoder_name: str = DEFAULT_MODEL_NAME,
     test_size: float = 0.2,
-    seed: int = 42,
+    seed: int = RANDOM_SEED,
 ) -> dict[str, Any]:
     """Encode the corpus, fit a logistic-regression head, calibrate OOD, and persist."""
     import numpy as np

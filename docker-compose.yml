@@ -11,3 +11,27 @@ services:
     volumes:
       - ./artifacts:/app/artifacts:ro
     restart: unless-stopped
+    # Readiness gate: only route traffic once the model is loaded. Uses the stdlib so the
+    # slim image needs no extra tooling.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/ready').status==200 else 1)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    # Runtime hardening. The image already runs as non-root (see Dockerfile); these close the
+    # remaining gaps a production deployment would want: an immutable root filesystem with a
+    # small writable tmpfs, no added capabilities, no privilege escalation, and bounded
+    # resources so one replica cannot starve its neighbours.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
