@@ -112,7 +112,7 @@ def train(
     accuracy = float(accuracy_score(y_val, val_pred))
 
     # Calibrate the OOD thresholds against the signals of correctly classified validation
-    # documents, the population whose predictions we want to keep above the line.
+    # documents, the population whose predictions should stay above the line.
     correct_max, correct_margin = [], []
     for i, (pred, gold) in enumerate(zip(val_pred, y_val, strict=True)):
         if pred == gold:
