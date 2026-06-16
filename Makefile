@@ -1,4 +1,4 @@
-.PHONY: help install data inventory train eval bench test lint fmt serve docker docker-run smoke clean
+.PHONY: help install data inventory train eval bench plots test lint fmt serve docker docker-run smoke clean
 
 PY ?= python
 PORT ?= 8000
@@ -32,6 +32,9 @@ eval: ## Evaluate the trained model + sweep the OOD threshold -> eval/eval_repor
 
 bench: ## Measure single-doc and batched inference latency on the trained model
 	$(PY) scripts/benchmark.py
+
+plots: ## Render the OOD figures used in the README -> eval/ood_*.png
+	$(PY) scripts/plot_ood.py
 
 test: ## Run the test suite with coverage
 	$(PY) -m pytest --cov --cov-report=term-missing
