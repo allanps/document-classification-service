@@ -81,25 +81,11 @@ Each decision has a short Architecture Decision Record under [decisions/](decisi
 
 ## Architecture
 
-```
-            HTTP request
-                |
-   RequestContext middleware   (correlation id, access log, latency metric)
-                |
-   BodySizeLimit middleware     (reject oversized payloads early)
-                |
-   FastAPI route + Pydantic     (schema validation -> structured 422 on failure)
-                |
-   Backend.predict(text)        (protocol; selected by env at startup)
-                |
-   TF-IDF pipeline -> probabilities
-                |
-   OOD rule: max_proba and margin vs calibrated thresholds
-                |
-   ClassifyResponse { label, confidence, is_ood, model_version }
-```
+![Request pipeline: a POST to /classify_document passes through the RequestContext and body-size middlewares, then Pydantic validation, the Backend protocol, the TF-IDF pipeline, and the OOD rule, returning a ClassifyResponse with label, confidence, is_ood, and model_version](docs/diagrams/00-architecture.png)
 
-The route layer depends only on a `Backend` protocol, so swapping the TF-IDF model for an
+A request passes through two middlewares (a correlation id with access logging, then an
+early body-size guard), Pydantic validation, and a `Backend` protocol before it reaches the
+model. The route layer depends only on that protocol, so swapping the TF-IDF model for an
 embedding model is a configuration change (`CLASSIFIER_MODEL_BACKEND`), not a code change.
 Full detail in [docs/architecture.md](docs/architecture.md).
 
@@ -108,6 +94,8 @@ Full detail in [docs/architecture.md](docs/architecture.md).
 The model is trained on ten classes only. A document that fits none of them must be flagged
 `other`, with no negative examples to learn from. The decision has to come from the shape of
 the probability vector.
+
+![The two-signal OOD decision: from the probability vector compute the top-class probability and the margin to the runner-up, reject as other when either falls below its threshold, otherwise keep the predicted class](docs/diagrams/01-ood-decision.png)
 
 The decision uses two signals from that vector. A **low top-class probability** flags a
 diffuse distribution with no confident class. A **small margin between the top two classes**
@@ -133,6 +121,13 @@ toward the single signal. All six OOD probes are caught. Full reasoning in
 [ADR-003](decisions/ADR-003-ood-strategy.md); the measured numbers and the small-sample caveat
 are in [eval/eval_report.md](eval/eval_report.md).
 
+The plot below is the rule on real data: each blue dot is a validation document, each red
+cross is one of the six OOD probes. The probes collapse into the bottom-left reject region
+(low probability, low margin) while the in-domain documents sit on the high-confidence
+diagonal. Only three in-domain documents fall left of the probability threshold.
+
+![OOD decision space: a scatter of top-class probability against margin, with in-domain validation documents on the high-confidence diagonal and the six out-of-distribution probes clustered in the low-probability low-margin reject region](eval/ood_decision_space.png)
+
 A useful side effect: when the model is genuinely unsure (for example a one-line fragment),
 it abstains with `other` rather than guessing. In a legal context, abstaining on a document
 you cannot confidently place is the safer behavior.
@@ -152,6 +147,16 @@ default word-only model:
   entropy.
 - Enabling character n-grams (`make train` with `--use-char-ngrams`) raises macro F1 to about
   **0.99** at roughly three times the inference cost; see the scaling analysis.
+
+![Confusion matrix of the ten classes on the held-out validation split, near-diagonal with only a few off-diagonal errors between topically adjacent classes](eval/confusion_matrix.png)
+
+The confusion matrix shows the ten classes cleanly separated, with the few errors falling
+between topically adjacent classes. The operating curve below traces the OOD tradeoff as the
+probability threshold moves: recall of the six probes saturates by about 0.20 while in-domain
+retention stays near 100%, so the chosen operating point keeps essentially all in-domain text
+and still catches every probe.
+
+![OOD operating curve: as the max-probability threshold increases, OOD recall reaches one by about 0.20 and stays there while in-domain retention only starts dropping past 0.3, with the operating point marked at 0.274](eval/ood_operating_curve.png)
 
 These numbers are strong because the corpus is clean and the classes are distinct. Per the
 brief, they are reported for completeness, not offered as the point of the exercise. The
@@ -281,11 +286,11 @@ src/classifier/
   registry.py          backend selection
   backends/            Backend protocol + tfidf implementation
   api/                 FastAPI app, routes, schemas, errors, middleware, metrics
-scripts/               inventory_dataset.py, train.py, evaluate.py
+scripts/               inventory_dataset.py, train.py, evaluate.py, benchmark.py, plot_ood.py
 tests/                 unit, api, integration
-eval/                  generated reports and tables (committed)
+eval/                  generated reports, tables, and figures (committed)
 decisions/             Architecture Decision Records
-docs/                  architecture and scaling analysis
+docs/                  architecture, scaling analysis, and rendered diagrams
 mcp/                   optional Model Context Protocol server (bonus)
 ```
 

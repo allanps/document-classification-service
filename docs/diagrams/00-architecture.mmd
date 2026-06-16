@@ -1,0 +1,17 @@
+flowchart TD
+    C([Client]) -->|POST /classify_document| MW1
+    subgraph API["FastAPI service (one worker per replica)"]
+      direction TB
+      MW1["RequestContext middleware<br/>correlation id · access log · latency metric"] --> MW2["BodySizeLimit middleware<br/>reject oversized payloads early (413)"]
+      MW2 --> R["Route + Pydantic schema<br/>validate, structured 422 on bad input"]
+    end
+    R --> B{{"Backend protocol<br/>selected by env at startup"}}
+    B --> P["TF-IDF pipeline<br/>word n-grams to logistic regression"]
+    P --> PR["class probability vector"]
+    PR --> O["OOD rule<br/>max_proba and margin vs calibrated thresholds"]
+    O --> RESP["ClassifyResponse<br/>label · confidence · is_ood · model_version"]
+    RESP --> C
+    classDef edge fill:#dbeafe,stroke:#2563eb,color:#1b2733;
+    classDef core fill:#ccfbf1,stroke:#0d9488,color:#1b2733;
+    class MW1,MW2,R edge;
+    class B,P,PR,O core;

@@ -1,0 +1,11 @@
+flowchart TD
+    P["probability vector<br/>from the 10-class model"] --> M1["max_proba<br/>top-class probability"]
+    P --> M2["margin<br/>top minus runner-up"]
+    M1 --> D{"max_proba < 0.274<br/><b>or</b><br/>margin < 0.127 ?"}
+    M2 --> D
+    D -->|yes| OUT1["label = <b>other</b><br/>is_ood = true"]
+    D -->|no| OUT2["label = predicted class<br/>is_ood = false"]
+    classDef rej fill:#fee2e2,stroke:#dc2626,color:#1b2733;
+    classDef keep fill:#ccfbf1,stroke:#0d9488,color:#1b2733;
+    class OUT1 rej;
+    class OUT2 keep;
