@@ -1,35 +1,37 @@
 # Scaling analysis
 
 The brief asks to consider computational cost and inference time when classifying millions
-of documents. This note quantifies it. All numbers are measured on a single commodity CPU
-core with the default word-only model; no GPU is involved. Reproduce them against a trained
-artifact with `make bench` (`scripts/benchmark.py`).
+of documents. This note quantifies it. The numbers below were measured on a single core of an
+Intel Core i7-10700K (3.8 GHz) with the default word-only model; no GPU is involved. Absolute
+figures depend on the CPU and on load, and vary run to run, so they are rounded and given as
+ranges where it matters. Reproduce them on your own hardware against a trained artifact with
+`make bench` (`scripts/benchmark.py`).
 
 ## Measured inference cost
 
 | Metric | Value (default word-only model) |
 |---|---|
 | Single-document latency, median | ~0.9 ms |
-| Single-document latency, p95 | ~1.5 ms |
-| Throughput, one document at a time | ~1,000 documents / second / core |
-| Throughput, batched | ~2,800 documents / second / core |
-| One million documents, single core (batched) | ~6 minutes |
+| Single-document latency, p95 | ~2 ms |
+| Throughput, one document at a time | ~1,000 to 1,200 documents / second / core |
+| Throughput, batched | ~2,000 to 2,500 documents / second / core |
+| One million documents, single core (batched) | ~7 to 8 minutes |
 | Model artifact size | ~4.7 MB |
 | Container resident memory | ~135 MB |
 
 Inference is a sparse TF-IDF transform followed by a logistic-regression dot product. There
 is no GPU, no model server, and no network call on the hot path. Throughput depends on batch
 size: classifying one document per call is bound by per-call overhead (~1,000 docs/sec/core),
-while classifying in batches amortizes that overhead and roughly triples it (~2,800
+while classifying in batches amortizes that overhead and roughly doubles it (~2,000 to 2,500
 docs/sec/core).
 
 ## Cost at one million documents
 
-Classifying in batches at roughly 2,800 documents per second per core, one million documents
-take about six minutes on a single core, or well under a minute across a handful of cores
-(about three times longer if classified one at a time). The marginal compute cost is the
-price of a few CPU-core-minutes, a fraction of a cent on commodity cloud instances. Storage
-and transfer dominate over compute at this size.
+Classifying in batches at roughly 2,000 to 2,500 documents per second per core, one million
+documents take about seven to eight minutes on a single core, or about a minute across a
+handful of cores (roughly twice as long if classified one at a time). The marginal compute
+cost is the price of a few CPU-core-minutes, a fraction of a cent on commodity cloud
+instances. Storage and transfer dominate over compute at this size.
 
 For contrast, classifying the same million documents with a per-document call to a hosted
 large language model would cost on the order of thousands of dollars and many hours of
@@ -40,7 +42,7 @@ right model here is the cheap one.
 ## The accuracy/cost lever
 
 Adding character n-grams (`--use-char-ngrams`) was measured to raise macro F1 from about
-0.98 to about 0.99, at roughly three times the latency (about 3 ms median), three times the
+0.98 to about 0.99, at several times the latency (about 3 to 4 ms median), three times the
 artifact size (about 13 MB), and no improvement in OOD separation. The default keeps the
 cheaper model because the brief de-emphasizes the last point of accuracy and emphasizes cost
 at scale. The flag exists so the trade-off can be flipped deliberately when accuracy is

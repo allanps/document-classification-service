@@ -9,13 +9,15 @@ states plainly that the thought process matters more than the raw metric.
 
 ## 30 second tour
 
+Requires Python 3.11+ (see [Running it](#running-it) for why); use a fresh virtualenv.
+
 ```bash
 make install      # editable install with dev extras (use a venv)
 make data         # download and unpack the dataset into data/raw/
 make inventory     # profile the dataset -> eval/dataset_inventory.md
 make train        # train + calibrate -> artifacts/model.joblib
 make eval         # held-out metrics + OOD analysis -> eval/eval_report.md
-make test         # 41 tests, ~96% coverage
+make test         # 52 tests, ~96% coverage
 make serve        # run the API on http://localhost:8000  (/docs for OpenAPI)
 make smoke        # curl a positive case and an out-of-distribution case
 ```
@@ -162,10 +164,10 @@ Short version (full version in [docs/scaling-analysis.md](docs/scaling-analysis.
 - Inference is a sparse vector transform and a dot product: about 0.9 ms median per document
   on one CPU core, no GPU, no network call. That is roughly 1,000 documents per second per
   core one at a time.
-- Classifying in batches amortizes the per-call overhead and reaches about 2,800 documents
-  per second per core, so one million documents take about six minutes on a single core and
-  the marginal compute cost is a fraction of a cent. The `POST /classify_batch` endpoint and
-  stateless horizontal scaling cover higher volumes.
+- Classifying in batches amortizes the per-call overhead and reaches about 2,000 to 2,500
+  documents per second per core, so one million documents take about seven to eight minutes
+  on a single core and the marginal compute cost is a fraction of a cent. The `POST
+  /classify_batch` endpoint and stateless horizontal scaling cover higher volumes.
 - The model is a single ~4.7 MB file that loads in well under a second, so replicas are
   cheap to spin up.
 
@@ -230,12 +232,21 @@ the request id when reporting a problem:
 
 ## Running it
 
-Local, in a virtualenv:
+Local, in a virtualenv. The project requires **Python 3.11+**: the current scikit-learn,
+scipy, and numpy releases it depends on dropped 3.10, so `pyproject.toml` pins the floor at
+3.11 and `make install` fails fast with a clear message on anything older. Use a 3.11
+interpreter explicitly if your default `python3` is older:
 
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
 make install && make data && make train && make serve
 ```
+
+`make data` downloads the dataset from the link in the brief. On an offline or firewalled
+machine the download will fail; in that case place the per-class folders (`business/`,
+`sport/`, ... and `other/`) directly under `data/raw/` by hand and skip `make data`. The
+training and evaluation scripts only read from `data/raw/`, so the source of the files does
+not matter.
 
 Docker:
 
@@ -251,10 +262,11 @@ knobs are `CLASSIFIER_MODEL_BACKEND`, `CLASSIFIER_OOD_PROBA_THRESHOLD`, and
 
 ## Testing
 
-`make test` runs 41 tests at about 96% coverage. The unit and API tests are hermetic: they
+`make test` runs 52 tests at about 96% coverage. The unit and API tests are hermetic: they
 train a tiny synthetic model in a fixture, so they pass on a fresh clone without the
 dataset. A separate integration suite asserts validation accuracy and OOD rejection against
-the real corpus and skips cleanly when the model has not been trained yet.
+the real corpus and skips cleanly when the model has not been trained yet; the bonus MCP
+surface has its own hermetic tests that skip when the optional `mcp` extra is not installed.
 
 ## Repository layout
 
