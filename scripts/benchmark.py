@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import statistics
 import time
+from pathlib import Path
 
 from classifier.config import DEFAULT_MODEL_PATH
 from classifier.data import load_training_corpus
@@ -25,6 +26,8 @@ def main() -> None:
     parser.add_argument("--batches", type=int, default=10, help="batched calls to time")
     args = parser.parse_args()
 
+    if not Path(args.model_path).exists():
+        raise SystemExit(f"No model at {args.model_path}; run `make train` first.")
     backend = load_backend(args.backend, args.model_path)
     texts = load_training_corpus().texts
     if not texts:

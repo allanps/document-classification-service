@@ -41,6 +41,8 @@ def main() -> None:
     )
 
     EVAL_DIR.mkdir(parents=True, exist_ok=True)
+    if not DEFAULT_MODEL_PATH.exists():
+        raise SystemExit(f"No model at {DEFAULT_MODEL_PATH}; run `make train` first.")
     artifact = joblib.load(DEFAULT_MODEL_PATH)
     pipeline = artifact["pipeline"]
     labels = list(artifact["labels"])
