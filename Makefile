@@ -2,7 +2,7 @@
 
 PY ?= python
 PORT ?= 8000
-IMAGE ?= trellis-classifier:latest
+IMAGE ?= document-classification-service:latest
 DATASET_URL ?= https://www.dropbox.com/scl/fo/bsx6t0y86eicr15xm2haa/AJvvER3VtuXJ090Bcvnh1mI?rlkey=mf7s184ymqlw7pdz64n1eymc0&st=z99aunov&dl=1
 
 help:

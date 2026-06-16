@@ -1,5 +1,5 @@
 [project]
-name = "trellis-classifier"
+name = "document-classification-service"
 version = "0.1.0"
 description = "Document classification service: 10 topical classes plus out-of-distribution rejection, exposed over a production-shaped REST API."
 requires-python = ">=3.11"

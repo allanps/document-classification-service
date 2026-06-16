@@ -25,7 +25,7 @@ from classifier.config import CLASS_LABELS, OOD_LABEL
 
 def _load_server():
     server_path = Path(__file__).resolve().parents[1] / "mcp" / "server.py"
-    spec = importlib.util.spec_from_file_location("trellis_mcp_server", server_path)
+    spec = importlib.util.spec_from_file_location("doc_classification_mcp_server", server_path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

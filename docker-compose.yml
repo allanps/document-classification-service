@@ -1,7 +1,7 @@
 services:
   classifier:
     build: .
-    image: trellis-classifier:latest
+    image: document-classification-service:latest
     ports:
       - "8000:8000"
     environment:

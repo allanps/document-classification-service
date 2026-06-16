@@ -30,7 +30,7 @@ configuration fragment:
 ```json
 {
   "mcpServers": {
-    "trellis-classifier": {
+    "document-classification-service": {
       "command": "python",
       "args": ["mcp/server.py"],
       "cwd": "/absolute/path/to/this/repo",

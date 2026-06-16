@@ -22,7 +22,7 @@ from classifier.config import CLASS_LABELS, OOD_LABEL
 from classifier.ood import margin, normalized_entropy
 from classifier.registry import load_backend
 
-server = FastMCP("trellis-classifier")
+server = FastMCP("document-classification-service")
 _backend = None
 
 
