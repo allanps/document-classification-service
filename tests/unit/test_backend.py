@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import pytest
+
 from classifier.backends.base import Backend, ClassifierResult
 from classifier.backends.tfidf import TfidfBackend
+from classifier.registry import load_backend
 
 
 def test_backend_satisfies_protocol(mini_model_path):
@@ -52,3 +55,10 @@ def test_predict_many_matches_predict(mini_model_path):
 
 def test_predict_many_empty_returns_empty(mini_model_path):
     assert TfidfBackend(mini_model_path).predict_many([]) == []
+
+
+def test_load_backend_rejects_unknown_name():
+    # The registry maps a backend name to a constructed backend; an unrecognized name is a
+    # configuration error and must fail loudly rather than silently fall back to a default.
+    with pytest.raises(ValueError, match="Unknown backend"):
+        load_backend("nope", model_path="unused.joblib")

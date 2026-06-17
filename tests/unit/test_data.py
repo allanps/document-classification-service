@@ -56,3 +56,14 @@ def test_stratified_split_shapes(tmp_path: Path):
     assert len(xtr) == len(ytr) == 16
     assert len(xva) == len(yva) == 4
     assert set(yva) == {"sport", "food"}
+
+
+def test_latin1_fallback_decodes(tmp_path: Path):
+    # A byte that is invalid UTF-8 but valid latin-1 must not abort loading: the reader falls
+    # back to latin-1 so one odd file cannot break a training run. 0xe9 decodes to "e-acute".
+    d = tmp_path / "sport"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "a.txt").write_bytes(b"a match at the caf\xe9 downtown")
+    ds = load_training_corpus(tmp_path)
+    assert len(ds.documents) == 1
+    assert "café" in ds.documents[0].text

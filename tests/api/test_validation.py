@@ -63,3 +63,27 @@ def test_error_envelope_shape(client):
     body = resp.json()
     assert set(body.keys()) == {"error"}
     assert set(body["error"].keys()) == {"code", "message", "request_id"}
+
+
+def test_unexpected_error_returns_500(mini_model_path, monkeypatch):
+    # An unexpected backend failure must surface as the 500 envelope, not leak a stack trace.
+    # raise_server_exceptions=False lets the registered handler return the response instead of
+    # the TestClient re-raising the exception.
+    monkeypatch.setenv("CLASSIFIER_MODEL_PATH", mini_model_path)
+    from fastapi.testclient import TestClient
+
+    from classifier.api.app import create_app
+    from classifier.api.settings import Settings
+
+    app = create_app(Settings())
+    with TestClient(app, raise_server_exceptions=False) as c:
+
+        def _boom(*_args, **_kwargs):
+            raise RuntimeError("backend failure")
+
+        monkeypatch.setattr(app.state.backend, "predict", _boom)
+        resp = c.post("/classify_document", json={"document_text": "Rocket to orbit."})
+    assert resp.status_code == 500
+    err = resp.json()["error"]
+    assert err["code"] == "INTERNAL_ERROR"
+    assert "request_id" in err
