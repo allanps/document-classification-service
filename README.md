@@ -323,3 +323,31 @@ surface without showing more judgment:
 `mcp/` exposes the same classifier as a Model Context Protocol tool, so an agent or an IDE
 assistant can call it directly. It reuses `Backend.predict`, runs independently of the REST
 API, and is entirely optional. See [mcp/README.md](mcp/README.md).
+
+## Demo branch (`demo`)
+
+The approved case study lives on `main`. Branch `demo` adds JWT auth, a React demo console,
+an MCP-compatible explain endpoint, and Terraform for a single Cloud Run service on GCP.
+
+```bash
+make install && make train && make demo-serve
+# http://localhost:8000 , sign in with demo / demo
+```
+
+Deploy runbook: [docs/deploy.md](docs/deploy.md). Infrastructure map: [docs/infrastructure.md](docs/infrastructure.md).
+Evidence captures: [evidence/](evidence/README.md). Full-stack walkthrough (PT, screenshots, **local only**):
+see `../presentation/trellis-walkthrough-demo-pt.pdf` in the parent folder (not in this git repo).
+
+### Demo console
+
+One page: paste or pick a sample, classify, then explain. The **Agent view** panel mirrors the MCP
+`explain_classification` tool (top-k scores and OOD signals). Sample chips use texts verified against
+the shipped model so live demos do not false-flag as `other`.
+
+![Classify an in-domain space document](frontend/docs/demo-classify-space.png)
+
+![Reject an out-of-distribution document as other](frontend/docs/demo-classify-ood.png)
+
+![Explain panel with OOD signals](frontend/docs/demo-explain-ood.png)
+
+Frontend details: [frontend/README.md](frontend/README.md).

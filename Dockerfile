@@ -1,5 +1,11 @@
-# Multi-stage build. The builder compiles dependencies into an isolated virtualenv;
-# the runtime image carries only that venv, the installed package, and the model artifact.
+# Multi-stage build: frontend static assets + Python API with the trained model baked in.
+FROM node:20-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm install
+COPY frontend ./
+RUN npm run build
+
 FROM python:3.11-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -16,14 +22,15 @@ FROM python:3.11-slim AS runtime
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    CLASSIFIER_MODEL_PATH=/app/artifacts/model.joblib
+    CLASSIFIER_MODEL_PATH=/app/artifacts/model.joblib \
+    CLASSIFIER_SERVE_FRONTEND=true \
+    CLASSIFIER_AUTH_ENABLED=true
 
 RUN useradd --create-home --uid 1000 appuser
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
-# The trained artifact is produced by `make train` before building. If absent, the app
-# still starts and reports not-ready until a model is mounted at the path above.
+COPY --from=frontend /frontend/dist ./frontend/dist
 COPY artifacts ./artifacts
 
 USER appuser

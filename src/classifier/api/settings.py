@@ -22,6 +22,17 @@ class Settings(BaseSettings):
     max_document_bytes: int = Field(default=1_000_000, ge=1)
     log_level: str = Field(default="INFO")
     log_json: bool = Field(default=True)
+    auth_enabled: bool = Field(default=False)
+    jwt_secret: str = Field(default="change-me-in-production")
+    jwt_exp_minutes: int = Field(default=60, ge=1)
+    demo_username: str = Field(default="demo")
+    demo_password: str = Field(default="demo")
+    cors_origins: str = Field(
+        default="*",
+        description="Comma-separated allowed CORS origins. Use * for local demo.",
+    )
+    serve_frontend: bool = Field(default=False)
+    frontend_dist: str = Field(default="frontend/dist")
 
 
 def get_settings() -> Settings:

@@ -24,21 +24,8 @@ python mcp/server.py        # serves over stdio
 
 ## Wire it into a client
 
-For Claude Desktop or Cursor, add a stdio server entry pointing at this script. Example
-configuration fragment:
-
-```json
-{
-  "mcpServers": {
-    "document-classification-service": {
-      "command": "python",
-      "args": ["mcp/server.py"],
-      "cwd": "/absolute/path/to/this/repo",
-      "env": { "CLASSIFIER_MODEL_PATH": "artifacts/model.joblib" }
-    }
-  }
-}
-```
+For Claude Desktop or Cursor, copy [cursor.example.json](cursor.example.json) into your local
+MCP settings and set `cwd` to the absolute path of this repository.
 
 Once connected, the client lists three tools and an agent can call `classify_document` as a
 step in a larger workflow, for example triaging an inbox of documents before deeper review.

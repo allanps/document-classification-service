@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "trellis-classifier": {
+      "command": "python",
+      "args": ["mcp/server.py"],
+      "env": {
+        "CLASSIFIER_MODEL_PATH": "artifacts/model.joblib"
+      }
+    }
+  }
+}

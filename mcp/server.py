@@ -19,7 +19,7 @@ from mcp.server.fastmcp import FastMCP
 
 from classifier.api.settings import get_settings
 from classifier.config import CLASS_LABELS, OOD_LABEL
-from classifier.ood import margin, normalized_entropy
+from classifier.explain import build_explanation
 from classifier.registry import load_backend
 
 server = FastMCP("document-classification-service")
@@ -73,20 +73,7 @@ def explain_classification(document_text: str, top_k: int = 5) -> dict:
     _validate_text(document_text)
     if top_k < 1:
         raise ValueError("top_k must be a positive integer")
-    result = _get_backend().predict(document_text)
-    ranked = sorted(result.scores.items(), key=lambda kv: kv[1], reverse=True)
-    probs = list(result.scores.values())
-    return {
-        "label": result.label,
-        "in_domain_label": result.in_domain_label,
-        "is_ood": result.is_ood,
-        "top_scores": [{"label": k, "probability": round(v, 4)} for k, v in ranked[:top_k]],
-        "signals": {
-            "max_probability": round(max(probs), 4),
-            "margin": round(margin(probs), 4),
-            "normalized_entropy": round(normalized_entropy(probs), 4),
-        },
-    }
+    return build_explanation(_get_backend().predict(document_text), top_k)
 
 
 @server.tool()

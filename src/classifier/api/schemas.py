@@ -76,3 +76,44 @@ class ReadyResponse(BaseModel):
     model_loaded: bool
     model_version: str | None = None
     backend: str
+
+
+class TokenRequest(BaseModel):
+    username: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
+class CategoriesResponse(BaseModel):
+    categories: list[str]
+    out_of_distribution_label: str
+
+
+class ExplainRequest(BaseModel):
+    document_text: str = Field(
+        ...,
+        description="Raw text of the document to explain.",
+    )
+    top_k: int = Field(default=5, ge=1, le=10)
+
+    @field_validator("document_text")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("document_text must not be empty or whitespace-only")
+        return value
+
+
+class ExplainResponse(BaseModel):
+    label: str
+    in_domain_label: str
+    is_ood: bool
+    confidence: float
+    model_version: str
+    top_scores: list[dict[str, float | str]]
+    signals: dict[str, float]

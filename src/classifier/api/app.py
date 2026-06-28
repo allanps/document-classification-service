@@ -9,13 +9,18 @@ until the model is in place instead of crash-looping the container.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import structlog
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
 from ..registry import load_backend
+from .auth import auth_router
 from .errors import (
     AppError,
     app_error_handler,
@@ -56,6 +61,23 @@ async def lifespan(app: FastAPI):
     yield
 
 
+def _mount_frontend(app: FastAPI, settings: Settings) -> None:
+    dist = Path(settings.frontend_dist)
+    if not dist.is_dir():
+        log.warning("frontend_dist_missing", path=str(dist))
+        return
+
+    assets_dir = dist / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+
+    index_file = dist / "index.html"
+
+    @app.get("/", include_in_schema=False)
+    async def frontend_root() -> FileResponse:
+        return FileResponse(index_file)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(level=settings.log_level, json_logs=settings.log_json)
@@ -69,6 +91,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
 
+    origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
     # Outermost middleware is added last. RequestContext must wrap BodySizeLimit so a
     # rejected oversized request still gets a request id, an access log line, and metrics.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
@@ -81,9 +113,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # The brief mandates the exact endpoint POST /classify_document, so the classification
     # router is served at the root. It is also mounted under /v1 as a forward-compatible
     # alias: a future /v2 can change the contract while /v1 keeps serving (see ADR-004).
+    app.include_router(auth_router)
     app.include_router(classify_router)
     app.include_router(classify_router, prefix="/v1")
     app.include_router(ops_router)
+
+    if settings.serve_frontend:
+        _mount_frontend(app, settings)
+
     return app
 
 

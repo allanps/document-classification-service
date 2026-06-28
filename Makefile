@@ -1,4 +1,4 @@
-.PHONY: help install data inventory train eval bench plots test lint fmt serve docker docker-run smoke clean
+.PHONY: help install data inventory train eval bench plots test lint fmt serve docker docker-run smoke clean frontend frontend-dev demo-serve
 
 PY ?= python
 PORT ?= 8000
@@ -50,6 +50,16 @@ fmt: ## Auto-format with ruff
 serve: ## Run the API locally (reload off, one worker)
 	uvicorn classifier.api.app:app --host 0.0.0.0 --port $(PORT)
 
+frontend: ## Build the React demo UI
+	cd frontend && npm install && npm run build
+
+frontend-dev: ## Run the React demo UI with Vite dev server
+	cd frontend && npm install && npm run dev
+
+demo-serve: frontend ## Run API with auth + built frontend for local demo
+	CLASSIFIER_AUTH_ENABLED=true CLASSIFIER_SERVE_FRONTEND=true \
+	  uvicorn classifier.api.app:app --host 0.0.0.0 --port $(PORT)
+
 docker: ## Build the container image
 	docker build -t $(IMAGE) .
 
@@ -63,6 +73,21 @@ smoke: ## Curl the running API with a positive and an OOD case
 	@curl -sS -X POST http://localhost:$(PORT)/classify_document \
 	  -H 'Content-Type: application/json' \
 	  -d '{"document_text":"This is a text with nothing to do with any common topic at all."}' ; echo
+
+smoke-auth: ## Curl the demo API using a JWT (requires CLASSIFIER_AUTH_ENABLED=true)
+	@TOKEN=$$(curl -sS -X POST http://localhost:$(PORT)/auth/token \
+	  -H 'Content-Type: application/json' \
+	  -d '{"username":"demo","password":"demo"}' | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])") && \
+	curl -sS -X POST http://localhost:$(PORT)/v1/classify_document \
+	  -H "Authorization: Bearer $$TOKEN" \
+	  -H 'Content-Type: application/json' \
+	  -d '{"document_text":"NASA launched a new probe toward the outer solar system this week."}' ; echo
+
+screenshots: ## Capture demo UI screenshots (requires demo-serve running)
+	$(PY) scripts/capture_demo_screenshots.py
+
+evidence: ## Capture local smoke transcript -> evidence/01-smoke-auth-local.txt
+	bash scripts/capture_evidence.sh
 
 clean: ## Remove caches and build artifacts (keeps data/ and model)
 	rm -rf .pytest_cache .ruff_cache htmlcov .coverage **/__pycache__ src/*.egg-info

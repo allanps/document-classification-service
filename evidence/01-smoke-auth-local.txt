@@ -1,0 +1,18 @@
+# Local smoke capture — 2026-06-28T20:35:33-03:00
+# Requires: make demo-serve on port 8000
+
+## GET /health
+{"status":"ok"}
+## GET /ready
+{"status":"ready","model_loaded":true,"model_version":"tfidf-logreg-45501feat-793docs","backend":"tfidf"}
+## POST /auth/token
+{"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vIiwiaWF0IjoxNzgyNjg5NzMzLCJleHAiOjE3ODI2OTMzMzN9.JSG57lc458-47v_K4ZNOjk_NKL1HmlZXW8zSHl27d40","token_type":"bearer","expires_in":3600}
+## POST /v1/classify_document (no token) — expect 401
+{"error":{"code":"UNAUTHORIZED","message":"Missing or invalid Authorization header","request_id":"5f2e9ae577ed4addb4f5f3a712ac9f22"}}
+## POST /v1/classify_document — space
+{"message":"Classification successful","label":"space","confidence":0.4215,"is_ood":false,"model_version":"tfidf-logreg-45501feat-793docs"}
+## POST /v1/classify_document — OOD
+{"message":"Classification successful","label":"other","confidence":0.2254,"is_ood":true,"model_version":"tfidf-logreg-45501feat-793docs"}
+## POST /v1/explain_classification — OOD
+{"label":"other","in_domain_label":"graphics","is_ood":true,"confidence":0.2254,"model_version":"tfidf-logreg-45501feat-793docs","top_scores":[{"label":"graphics","probability":0.2254},{"label":"medical","probability":0.2187},{"label":"space","probability":0.1504}],"signals":{"max_probability":0.2254,"margin":0.0067,"normalized_entropy":0.9129}}
+# done

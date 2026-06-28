@@ -41,6 +41,11 @@ class ModelNotLoadedError(AppError):
     code = "MODEL_NOT_LOADED"
 
 
+class UnauthorizedError(AppError):
+    status_code = 401
+    code = "UNAUTHORIZED"
+
+
 def _request_id(request: Request) -> str:
     return getattr(request.state, "request_id", "unknown")
 

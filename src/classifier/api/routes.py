@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from ..backends.base import Backend, ClassifierResult
+from ..explain import build_explanation
+from .auth import require_auth
 from .errors import ModelNotLoadedError, PayloadTooLargeError
 from .metrics import PREDICTIONS, REGISTRY
 from .schemas import (
@@ -14,6 +16,8 @@ from .schemas import (
     ClassifyRequest,
     ClassifyResponse,
     ErrorResponse,
+    ExplainRequest,
+    ExplainResponse,
     HealthResponse,
     ReadyResponse,
 )
@@ -29,6 +33,7 @@ ops_router = APIRouter()
 # actually emit. Without this, FastAPI documents its default HTTPValidationError shape for
 # 422, which is not what callers receive.
 ERROR_RESPONSES = {
+    401: {"model": ErrorResponse, "description": "Missing or invalid bearer token"},
     422: {"model": ErrorResponse, "description": "Validation failed"},
     413: {"model": ErrorResponse, "description": "Document exceeds the configured size limit"},
     503: {"model": ErrorResponse, "description": "Model not loaded; the service is not ready"},
@@ -67,7 +72,11 @@ def _to_response(result: ClassifierResult) -> ClassifyResponse:
     tags=["classification"],
     summary="Classify a single document",
 )
-def classify_document(req: ClassifyRequest, request: Request) -> ClassifyResponse:
+def classify_document(
+    req: ClassifyRequest,
+    request: Request,
+    _user: str | None = Depends(require_auth),
+) -> ClassifyResponse:
     # Deliberately sync: prediction is CPU-bound, so FastAPI runs these handlers in its
     # threadpool instead of blocking the event loop (a 512-document batch is ~200 ms of
     # pure compute). Liveness and readiness stay responsive under classification load.
@@ -84,7 +93,11 @@ def classify_document(req: ClassifyRequest, request: Request) -> ClassifyRespons
     tags=["classification"],
     summary="Classify many documents in one call",
 )
-def classify_batch(req: BatchClassifyRequest, request: Request) -> BatchClassifyResponse:
+def classify_batch(
+    req: BatchClassifyRequest,
+    request: Request,
+    _user: str | None = Depends(require_auth),
+) -> BatchClassifyResponse:
     # Sync for the same reason as classify_document; see the comment there.
     settings: Settings = request.app.state.settings
     for text in req.documents:
@@ -94,6 +107,24 @@ def classify_batch(req: BatchClassifyRequest, request: Request) -> BatchClassify
     # actually realizes the batched throughput in docs/scaling-analysis.md.
     results = [_to_response(result) for result in backend.predict_many(req.documents)]
     return BatchClassifyResponse(results=results)
+
+
+@classify_router.post(
+    "/explain_classification",
+    response_model=ExplainResponse,
+    responses=ERROR_RESPONSES,
+    tags=["classification"],
+    summary="Explain a classification with top-k scores and OOD signals",
+)
+def explain_classification(
+    req: ExplainRequest,
+    request: Request,
+    _user: str | None = Depends(require_auth),
+) -> ExplainResponse:
+    settings: Settings = request.app.state.settings
+    _guard_size(req.document_text, settings)
+    backend = _backend(request)
+    return ExplainResponse(**build_explanation(backend.predict(req.document_text), req.top_k))
 
 
 @ops_router.get("/health", response_model=HealthResponse, tags=["ops"], summary="Liveness probe")
